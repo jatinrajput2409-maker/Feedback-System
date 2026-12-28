@@ -40,9 +40,11 @@ function ScrollToTop() {
   return null
 }
 
+const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBase}>
       <AuthProvider>
         <ScrollToTop />
         <Routes>

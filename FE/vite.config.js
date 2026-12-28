@@ -3,7 +3,8 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/',
+  // GitHub Pages serves the app from /Feedback-System/; local dev uses '/'.
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   server: {
     port: 5173,
