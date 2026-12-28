@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: feedback-management-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./feedback-management-backend/Dockerfile
+    dockerContext: ./feedback-management-backend
+    envVars:
+      - key: DB_HOST
+        value: aws-0-eu-west-1.pooler.supabase.com
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: postgres
+      - key: DB_USERNAME
+        value: postgres.xrvvuryzzyabkgvgkegd
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_MODE
+        value: require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRATION
+        value: "900000"
+      - key: JWT_REFRESH_EXPIRATION
+        value: "604800000"
+      - key: FRONTEND_URL
+        value: https://jatinrajput2409-maker.github.io/Feedback-System
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://jatinrajput2409-maker.github.io
+      - key: SUPER_ADMIN_EMAIL
+        value: admin@feedback.local
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        value: Platform Super Admin
+      - key: PUBLIC_RATE_LIMIT_PER_MINUTE
+        value: "30"
