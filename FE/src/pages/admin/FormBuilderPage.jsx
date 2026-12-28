@@ -4,6 +4,8 @@ import Alert from '../../components/Alert'
 import Loading from '../../components/Loading'
 import StatusBadge from '../../components/StatusBadge'
 import QuestionEditorModal from './QuestionEditorModal'
+import FieldIcon from './FieldIcon'
+import { FIELD_META, FIELD_TYPES } from './fieldTypes'
 import { adminApi } from '../../lib/api'
 import { FORM_STATUSES, OPTION_TYPES, QUESTION_TYPE_LABELS } from '../../lib/constants'
 import { copyToClipboard, errorMessage, formatDateTime } from '../../lib/format'
@@ -40,16 +42,29 @@ function constraintText(question) {
   switch (question.questionType) {
     case 'SHORT_TEXT':
     case 'LONG_TEXT':
-      return `Length: ${question.minLength ?? 0}–${question.maxLength ?? '—'}${question.validationPattern ? ' · custom format' : ''}`
+      return `Length ${question.minLength ?? 0}–${question.maxLength ?? '—'}${question.validationPattern ? ' · custom format' : ''}`
     case 'STAR_RATING':
     case 'NUMBER_RATING':
-      return `Range: ${question.minValue ?? '—'}–${question.maxValue ?? '—'}`
+      return `Scale ${question.minValue ?? (question.questionType === 'STAR_RATING' ? 1 : 0)}–${question.maxValue ?? (question.questionType === 'STAR_RATING' ? 5 : 10)}`
     case 'CHECKBOX':
       return `Select ${question.minSelections ?? 0}–${question.maxSelections ?? question.options?.length ?? 0}`
     default:
       return null
   }
 }
+
+const STARTER_FIELDS = [
+  { questionText: 'Your name', questionType: 'SHORT_TEXT', required: true },
+  { questionText: 'Your email address', questionType: 'EMAIL', required: true },
+  { questionText: 'Date', questionType: 'DATE', required: false },
+  { questionText: 'Rate your overall experience', questionType: 'STAR_RATING', required: true, minValue: 1, maxValue: 5 },
+  { questionText: 'Rate the teaching quality', questionType: 'NUMBER_RATING', required: true, minValue: 1, maxValue: 10 },
+  { questionText: 'Would you recommend this college?', questionType: 'YES_NO', required: true },
+  { questionText: 'Choose your primary role', questionType: 'MULTIPLE_CHOICE', required: true, options: [{ optionText: 'Student' }, { optionText: 'Parent' }, { optionText: 'Faculty' }] },
+  { questionText: 'Which facilities do you use?', questionType: 'CHECKBOX', required: false, options: [{ optionText: 'Library' }, { optionText: 'Laboratory' }, { optionText: 'Sports' }, { optionText: 'Transport' }] },
+  { questionText: 'Select your department', questionType: 'DROPDOWN', required: true, options: [{ optionText: 'Science' }, { optionText: 'Commerce' }, { optionText: 'Arts' }] },
+  { questionText: 'Share your detailed feedback or suggestions', questionType: 'LONG_TEXT', required: false },
+]
 
 export default function FormBuilderPage() {
   const { formId } = useParams()
@@ -271,6 +286,27 @@ export default function FormBuilderPage() {
     }
   }
 
+  async function addAllTypes() {
+    const confirmed = window.confirm(
+      'Add 10 starter fields (one of each type) to this form? You can edit or delete any of them after.',
+    )
+    if (!confirmed) return
+    setError('')
+    setNotice('')
+    setBusy('add-all')
+    try {
+      for (const field of STARTER_FIELDS) {
+        await adminApi.addQuestion(formId, field)
+      }
+      await reloadForm('10 starter fields added. Edit them to match your form.')
+      document.getElementById('form-fields')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function handleDeleteForm() {
     const confirmed = window.confirm('Delete this feedback form? Its public link and QR code will stop working.')
     if (!confirmed) return
@@ -314,22 +350,30 @@ export default function FormBuilderPage() {
   const questions = form.questions || []
 
   return (
-    <div>
+    <div className="fb-page">
       <Link className="back-link" to="/admin/forms">
         ← All forms
       </Link>
 
-      <div className="builder-head">
-        <div>
-          <h1>
-            {form.title} <StatusBadge status={form.status} />
-          </h1>
-          <p className="page-sub">
-            {questions.length} question{questions.length === 1 ? '' : 's'} · {form.responseCount} response
-            {form.responseCount === 1 ? '' : 's'} · Created {formatDateTime(form.createdAt)}
-          </p>
+      <div className="fb-top">
+        <div className="fb-top-main">
+          <div className="fb-top-title">
+            <h1>{form.title}</h1>
+            <StatusBadge status={form.status} />
+          </div>
+          <div className="fb-top-meta">
+            <span>
+              <strong>{questions.length}</strong> field{questions.length === 1 ? '' : 's'}
+            </span>
+            <span className="dot" aria-hidden="true" />
+            <span>
+              <strong>{form.responseCount}</strong> response{form.responseCount === 1 ? '' : 's'}
+            </span>
+            <span className="dot" aria-hidden="true" />
+            <span>Created {formatDateTime(form.createdAt)}</span>
+          </div>
         </div>
-        <div className="btn-row">
+        <div className="fb-top-actions">
           <select
             className="control"
             style={{ width: 'auto' }}
@@ -349,8 +393,13 @@ export default function FormBuilderPage() {
               {busy === 'publish' ? 'Working…' : isPublished ? 'Unpublish' : 'Publish form'}
             </button>
           )}
-          <button type="button" className="btn btn-danger" onClick={handleDeleteForm} disabled={busy !== ''}>
-            Delete form
+          <button
+            type="button"
+            className="btn btn-danger btn-ghost-danger"
+            onClick={handleDeleteForm}
+            disabled={busy !== ''}
+          >
+            Delete
           </button>
         </div>
       </div>
@@ -358,45 +407,185 @@ export default function FormBuilderPage() {
       <Alert type="success">{notice}</Alert>
       <Alert type="error">{error}</Alert>
 
-      <div className="stack">
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2 className="card-title">Public link &amp; QR code</h2>
-              <p className="card-sub">
-                {link?.publiclyAccessible
-                  ? 'This form is live. Anyone with the link or QR code can submit feedback.'
-                  : 'This form is not publicly accessible yet. Publish it (and make sure your college is active) to accept feedback.'}
-              </p>
+      <div className="builder-grid">
+        <div className="builder-main">
+          <section className="card fb-fields-card" id="form-fields">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Form fields</h2>
+                <p className="card-sub">
+                  Pick a field type to add it. Arrange the order, edit labels and decide which fields are mandatory.
+                </p>
+              </div>
+              <button type="button" className="btn btn-primary" onClick={() => setQuestionModal({})}>
+                + Add field
+              </button>
             </div>
-            <span className={`status ${link?.publiclyAccessible ? 'status-ok' : 'status-muted'}`}>
-              {link?.publiclyAccessible ? 'LIVE' : 'NOT PUBLIC'}
-            </span>
-          </div>
 
-          <div className="share-box">
-            <div>
-              <div className="field">
-                <span className="label-text">Public feedback URL</span>
-                <div className="url-row">
-                  <input
-                    className="control"
-                    readOnly
-                    value={publicUrl}
-                    onFocus={(event) => event.target.select()}
-                    aria-label="Public feedback URL"
-                  />
-                  <button type="button" className="btn btn-secondary" onClick={handleCopy}>
-                    {copied ? 'Copied!' : 'Copy'}
-                  </button>
+            <div className="palette-wrap">
+              <div className="palette-head">
+                <div>
+                  <strong>All field types</strong>
+                  <span>Click any type to add it to the form.</span>
                 </div>
-                <span className="hint">
-                  Share this link or the QR code. The token in the URL is unique to this form.
-                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={addAllTypes}
+                  disabled={busy !== ''}
+                >
+                  {busy === 'add-all' ? 'Adding 10 fields…' : '+ Add all 10 types at once'}
+                </button>
+              </div>
+              <div className="field-palette">
+                {FIELD_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    className="palette-item"
+                    onClick={() => setQuestionModal({ initialType: type })}
+                  >
+                    <span className="palette-icon">
+                      <FieldIcon type={type} size={18} />
+                    </span>
+                    <span className="palette-text">
+                      <strong>{QUESTION_TYPE_LABELS[type] || FIELD_META[type]?.label}</strong>
+                      <small>{FIELD_META[type]?.desc}</small>
+                    </span>
+                    <span className="palette-plus" aria-hidden="true">
+                      +
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {questions.length === 0 ? (
+              <div className="empty fb-empty">
+                <strong>No fields yet</strong>
+                <span>Click a field type above or use “+ Add field” to start building your form.</span>
+              </div>
+            ) : (
+              <div className="fb-field-list">
+                {questions.map((question, index) => {
+                  const constraints = constraintText(question)
+                  return (
+                    <article
+                      className={`fb-field ${question.required ? 'is-required' : ''}`}
+                      key={question.id}
+                    >
+                      <div className="fb-field-head">
+                        <span className="fb-field-index">{index + 1}</span>
+                        <div className="fb-field-title-wrap">
+                          <p className="fb-field-title">{question.questionText}</p>
+                          <div className="fb-field-meta">
+                            <span className="fb-type-chip">
+                              <FieldIcon type={question.questionType} size={13} />
+                              {QUESTION_TYPE_LABELS[question.questionType] || question.questionType}
+                            </span>
+                            {question.required ? (
+                              <span className="pill pill-required">Required</span>
+                            ) : (
+                              <span className="pill pill-optional">Optional</span>
+                            )}
+                            {constraints ? <span className="fb-constraint">{constraints}</span> : null}
+                          </div>
+                        </div>
+                        <div className="fb-field-move">
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Move up"
+                            aria-label={`Move field ${index + 1} up`}
+                            disabled={index === 0 || busy !== ''}
+                            onClick={() => moveQuestion(question, -1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Move down"
+                            aria-label={`Move field ${index + 1} down`}
+                            disabled={index === questions.length - 1 || busy !== ''}
+                            onClick={() => moveQuestion(question, 1)}
+                          >
+                            ↓
+                          </button>
+                        </div>
+                      </div>
+
+                      {question.helpText ? <p className="fb-field-help">{question.helpText}</p> : null}
+
+                      {question.options?.length ? (
+                        <div className="fb-option-chips">
+                          {question.options.map((option) => (
+                            <span className="fb-chip" key={option.id || option.optionText}>
+                              {option.optionText}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      <div className="fb-field-foot">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busy !== ''}
+                          onClick={() => setQuestionModal({ question })}
+                        >
+                          Edit field
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={busy !== ''}
+                          onClick={() => handleDeleteQuestion(question)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="builder-side">
+          <section className="card fb-side-card">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Publish &amp; share</h2>
+                <p className="card-sub">
+                  {link?.publiclyAccessible
+                    ? 'Live. Anyone with the link or QR code can submit feedback.'
+                    : 'Not public yet. Publish the form and make sure your college is active.'}
+                </p>
+              </div>
+              <span className={`status ${link?.publiclyAccessible ? 'status-ok' : 'status-muted'}`}>
+                {link?.publiclyAccessible ? 'LIVE' : 'NOT PUBLIC'}
+              </span>
+            </div>
+
+            <div className="fb-public-box">
+              <span className="label-text">Public feedback URL</span>
+              <div className="url-row">
+                <input
+                  className="control"
+                  readOnly
+                  value={publicUrl}
+                  onFocus={(event) => event.target.select()}
+                  aria-label="Public feedback URL"
+                />
+                <button type="button" className="btn btn-secondary" onClick={handleCopy}>
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
               </div>
               <div className="btn-row">
                 <a className="btn btn-secondary btn-sm" href={publicUrl} target="_blank" rel="noreferrer">
-                  Open public form ↗
+                  Open form ↗
                 </a>
                 <button
                   type="button"
@@ -404,178 +593,106 @@ export default function FormBuilderPage() {
                   onClick={handleDownloadQr}
                   disabled={busy !== ''}
                 >
-                  {busy === 'qr' ? 'Preparing…' : 'Download QR (PNG)'}
+                  {busy === 'qr' ? 'Preparing…' : 'Download QR'}
                 </button>
               </div>
             </div>
 
-            <div className="qr-preview">
+            <div className="qr-preview fb-qr">
               {qrUrl ? (
                 <img src={qrUrl} alt={`QR code that opens ${form.title}`} />
               ) : (
-                <div className="small muted" style={{ padding: '48px 8px', textAlign: 'center' }}>
+                <div className="small muted" style={{ padding: '40px 8px', textAlign: 'center' }}>
                   {qrError || 'Loading QR code…'}
                 </div>
               )}
               <span className="small muted">Scan to open form</span>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2 className="card-title">Questions</h2>
-              <p className="card-sub">
-                {questions.length
-                  ? 'Questions appear on the public form in this order. Use the arrows to reorder them.'
-                  : 'No questions yet. Add at least one question before publishing.'}
-              </p>
+          <section className="card fb-side-card">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Form settings</h2>
+                <p className="card-sub">Shown to respondents on the public form.</p>
+              </div>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => setQuestionModal({})}>
-              + Add question
-            </button>
-          </div>
 
-          {questions.length === 0 ? (
-            <div className="empty">No questions yet. Click “Add question” to build your form.</div>
-          ) : (
-            questions.map((question, index) => {
-              const constraints = constraintText(question)
-              return (
-                <div className="q-card" key={question.id}>
-                  <span className="q-order">{index + 1}</span>
-                  <div className="q-card-main">
-                    <p className="q-card-title">{question.questionText}</p>
-                    <div className="q-meta">
-                      <span className="tag">{QUESTION_TYPE_LABELS[question.questionType] || question.questionType}</span>
-                      {question.required ? (
-                        <span className="status status-warn">Required</span>
-                      ) : (
-                        <span className="status status-muted">Optional</span>
-                      )}
-                      <span className="small muted">Order {question.displayOrder}</span>
-                      {constraints ? <span className="small muted">{constraints}</span> : null}
-                    </div>
-                    {question.options?.length ? (
-                      <p className="q-options-line">
-                        Options: {question.options.map((option) => option.optionText).join(' · ')}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="q-card-actions">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Move up"
-                      aria-label={`Move question ${index + 1} up`}
-                      disabled={index === 0 || busy !== ''}
-                      onClick={() => moveQuestion(question, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Move down"
-                      aria-label={`Move question ${index + 1} down`}
-                      disabled={index === questions.length - 1 || busy !== ''}
-                      onClick={() => moveQuestion(question, 1)}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={busy !== ''}
-                      onClick={() => setQuestionModal({ question })}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      disabled={busy !== ''}
-                      onClick={() => handleDeleteQuestion(question)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              )
-            })
-          )}
-        </section>
+            <Alert type="error">{settingsError}</Alert>
 
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2 className="card-title">Form settings</h2>
-              <p className="card-sub">Title, description, identity setting and success message shown to the public.</p>
-            </div>
-          </div>
-
-          <Alert type="error">{settingsError}</Alert>
-
-          <form onSubmit={saveSettings} noValidate>
-            <label className="field">
-              <span className="label-text">Form title *</span>
-              <input
-                className="control"
-                value={settings.title}
-                maxLength={150}
-                onChange={(event) => setSettings((current) => ({ ...current, title: event.target.value }))}
-                required
-              />
-            </label>
-            <label className="field">
-              <span className="label-text">Description</span>
-              <textarea
-                className="control"
-                rows="3"
-                value={settings.description}
-                maxLength={4000}
-                onChange={(event) => setSettings((current) => ({ ...current, description: event.target.value }))}
-              />
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={settings.allowAnonymous}
-                onChange={(event) =>
-                  setSettings((current) => ({ ...current, allowAnonymous: event.target.checked }))
-                }
-              />
-              Allow anonymous responses (do not ask for name and email)
-            </label>
-            <label className="field">
-              <span className="label-text">Success message</span>
-              <input
-                className="control"
-                value={settings.successMessage}
-                maxLength={500}
-                onChange={(event) =>
-                  setSettings((current) => ({ ...current, successMessage: event.target.value }))
-                }
-              />
-            </label>
-            <div className="btn-row">
-              <button type="submit" className="btn btn-primary" disabled={savingSettings}>
-                {savingSettings ? 'Saving…' : 'Save settings'}
-              </button>
-            </div>
-          </form>
-        </section>
+            <form onSubmit={saveSettings} noValidate>
+              <label className="field">
+                <span className="label-text">Form title *</span>
+                <input
+                  className="control"
+                  value={settings.title}
+                  maxLength={150}
+                  onChange={(event) => setSettings((current) => ({ ...current, title: event.target.value }))}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span className="label-text">Description</span>
+                <textarea
+                  className="control"
+                  rows="3"
+                  value={settings.description}
+                  maxLength={4000}
+                  onChange={(event) =>
+                    setSettings((current) => ({ ...current, description: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="switch-row">
+                <span className="switch-text">
+                  <strong>Anonymous responses</strong>
+                  <small>
+                    {settings.allowAnonymous
+                      ? 'Name and email are not asked.'
+                      : 'Respondents must enter name and email.'}
+                  </small>
+                </span>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={settings.allowAnonymous}
+                    onChange={(event) =>
+                      setSettings((current) => ({ ...current, allowAnonymous: event.target.checked }))
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true" />
+                </span>
+              </label>
+              <label className="field">
+                <span className="label-text">Success message</span>
+                <input
+                  className="control"
+                  value={settings.successMessage}
+                  maxLength={500}
+                  onChange={(event) =>
+                    setSettings((current) => ({ ...current, successMessage: event.target.value }))
+                  }
+                />
+              </label>
+              <div className="btn-row">
+                <button type="submit" className="btn btn-primary" disabled={savingSettings}>
+                  {savingSettings ? 'Saving…' : 'Save settings'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </aside>
       </div>
 
       {questionModal && (
         <QuestionEditorModal
           formId={formId}
           question={questionModal.question || null}
+          initialType={questionModal.initialType}
           onClose={() => setQuestionModal(null)}
-          onSaved={async (message) => {
-            setQuestionModal(null)
+          onSaved={async (message, keepOpen) => {
             await reloadForm(message)
+            if (!keepOpen) setQuestionModal(null)
           }}
         />
       )}
