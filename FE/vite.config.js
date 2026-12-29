@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => {
   // and no backend CORS change is needed. Set VITE_PROXY_TARGET in .env.local
   // to point the local app at the deployed backend.
   const proxyTarget = env.VITE_PROXY_TARGET || 'http://localhost:8080'
+  // The deployed backend only allows its live site origin via CORS. The browser
+  // sends Origin: http://localhost:5173, so the proxy rewrites Origin to the
+  // allowed origin.
+  const proxyOrigin = env.VITE_PROXY_ORIGIN || 'https://jatinrajput2409-maker.github.io'
 
   return {
     // GitHub Pages serves the app from /Feedback-System/; local dev uses '/'.
@@ -20,6 +24,13 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: true,
+          configure(proxy) {
+            proxy.on('proxyReq', (proxyReq) => {
+              if (proxyReq.getHeader('origin')) {
+                proxyReq.setHeader('origin', proxyOrigin)
+              }
+            })
+          },
         },
       },
     },
