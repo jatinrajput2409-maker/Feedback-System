@@ -2356,3 +2356,19 @@ select.control {
   border-color: #fecaca;
   color: var(--danger);
 }
+
+/* Access control */
+
+.access-table th.module-head {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.access-table td.toggle-cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.access-table .switch input:disabled + .switch-track {
+  opacity: 0.6;
+}

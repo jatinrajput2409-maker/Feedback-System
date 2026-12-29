@@ -4,6 +4,7 @@ import com.feedback.dto.response.AdminResponse;
 import com.feedback.dto.response.UserResponse;
 import com.feedback.entity.College;
 import com.feedback.entity.User;
+import com.feedback.enums.AdminModule;
 import com.feedback.enums.RoleName;
 import org.springframework.stereotype.Component;
 
@@ -25,7 +26,10 @@ public class UserMapper {
                 college != null ? college.getCode() : null,
                 college != null ? college.getStatus() : null,
                 user.getLastLoginAt(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                role == RoleName.COLLEGE_ADMIN && college != null
+                        ? AdminModule.enabledKeys(college.getEnabledModules())
+                        : null
         );
     }
 

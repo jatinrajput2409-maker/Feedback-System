@@ -61,6 +61,9 @@ public class College extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     private CollegeStatus status;
 
+    @Column(name = "enabled_modules", length = 500)
+    private String enabledModules;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 }

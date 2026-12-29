@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import './App.css'
 import { AuthProvider } from './auth/AuthProvider'
 import { homePathForUser, useAuth } from './auth/useAuth'
+import { enabledModulesFor, firstAdminPath } from './lib/modules'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
@@ -12,6 +13,7 @@ import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard'
 import CollegesPage from './pages/superadmin/CollegesPage'
 import AdminsPage from './pages/superadmin/AdminsPage'
 import ActivityLogsPage from './pages/superadmin/ActivityLogsPage'
+import AccessControlPage from './pages/superadmin/AccessControlPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import FormsPage from './pages/admin/FormsPage'
 import FormBuilderPage from './pages/admin/FormBuilderPage'
@@ -30,6 +32,21 @@ function RootRedirect() {
     )
   }
   return <Navigate to={user ? homePathForUser(user) : '/login'} replace />
+}
+
+function AdminModulePage({ module, children }) {
+  const { user } = useAuth()
+  const allowed = enabledModulesFor(user)
+  if (allowed.includes(module)) return children
+  const fallback = firstAdminPath(user)
+  if (fallback) return <Navigate to={fallback} replace />
+  return (
+    <div className="card">
+      <div className="empty">
+        No modules are enabled for your college yet. Contact the platform administrator.
+      </div>
+    </div>
+  )
 }
 
 function ScrollToTop() {
@@ -64,6 +81,7 @@ export default function App() {
             <Route path="colleges" element={<CollegesPage />} />
             <Route path="admins" element={<AdminsPage />} />
             <Route path="logs" element={<ActivityLogsPage />} />
+            <Route path="access-control" element={<AccessControlPage />} />
           </Route>
 
           <Route
@@ -74,12 +92,54 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route index element={<AdminDashboard />} />
-            <Route path="forms" element={<FormsPage />} />
-            <Route path="forms/:formId" element={<FormBuilderPage />} />
-            <Route path="responses" element={<ResponsesPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
-            <Route path="reports" element={<ReportsPage />} />
+            <Route
+              index
+              element={
+                <AdminModulePage module="dashboard">
+                  <AdminDashboard />
+                </AdminModulePage>
+              }
+            />
+            <Route
+              path="forms"
+              element={
+                <AdminModulePage module="forms">
+                  <FormsPage />
+                </AdminModulePage>
+              }
+            />
+            <Route
+              path="forms/:formId"
+              element={
+                <AdminModulePage module="forms">
+                  <FormBuilderPage />
+                </AdminModulePage>
+              }
+            />
+            <Route
+              path="responses"
+              element={
+                <AdminModulePage module="responses">
+                  <ResponsesPage />
+                </AdminModulePage>
+              }
+            />
+            <Route
+              path="analytics"
+              element={
+                <AdminModulePage module="analytics">
+                  <AnalyticsPage />
+                </AdminModulePage>
+              }
+            />
+            <Route
+              path="reports"
+              element={
+                <AdminModulePage module="reports">
+                  <ReportsPage />
+                </AdminModulePage>
+              }
+            />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

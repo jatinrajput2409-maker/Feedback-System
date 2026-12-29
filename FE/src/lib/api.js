@@ -212,6 +212,9 @@ export const superAdminApi = {
       body: newPassword ? { newPassword } : {},
     }),
   activityLogs: (query) => request('/superadmin/activity-logs', { query }),
+  accessControl: () => request('/superadmin/access-control'),
+  updateAccessControl: (collegeId, modules) =>
+    request(`/superadmin/access-control/${collegeId}`, { method: 'PUT', body: { modules } }),
 }
 
 export const adminApi = {

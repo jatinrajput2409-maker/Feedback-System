@@ -5,6 +5,7 @@ import com.feedback.enums.RoleName;
 import com.feedback.enums.UserStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record UserResponse(
@@ -19,6 +20,7 @@ public record UserResponse(
         String collegeCode,
         CollegeStatus collegeStatus,
         LocalDateTime lastLoginAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        List<String> enabledModules
 ) {
 }

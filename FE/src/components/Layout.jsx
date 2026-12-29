@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { errorMessage, initials } from '../lib/format'
+import { ADMIN_MODULES, enabledModulesFor } from '../lib/modules'
 import Alert from './Alert'
 import Modal from './Modal'
 import PasswordField from './PasswordField'
@@ -15,18 +16,13 @@ const NAV = {
       { to: '/superadmin/colleges', label: 'Colleges', icon: '🏛' },
       { to: '/superadmin/admins', label: 'Administrators', icon: '👥' },
       { to: '/superadmin/logs', label: 'Activity Logs', icon: '🕘' },
+      { to: '/superadmin/access-control', label: 'Access Control', icon: '🔐' },
     ],
   },
   admin: {
     area: 'College Admin',
     title: 'Feedback management',
-    links: [
-      { to: '/admin', label: 'Dashboard', icon: '▦', end: true },
-      { to: '/admin/forms', label: 'Feedback Forms', icon: '📝' },
-      { to: '/admin/responses', label: 'Responses', icon: '📥' },
-      { to: '/admin/analytics', label: 'Analytics', icon: '📊' },
-      { to: '/admin/reports', label: 'PDF Reports', icon: '📄' },
-    ],
+    links: ADMIN_MODULES,
   },
 }
 
@@ -44,6 +40,11 @@ export default function Layout({ area }) {
   const [passwordBusy, setPasswordBusy] = useState(false)
 
   const config = NAV[area] || NAV.admin
+  const allowedModules = enabledModulesFor(user)
+  const links =
+    area === 'admin'
+      ? config.links.filter((link) => allowedModules.includes(link.key))
+      : config.links
   const roleLabel = user?.role === 'SUPER_ADMIN' ? 'Super Admin' : 'College Admin'
   const contextLabel = user?.role === 'SUPER_ADMIN' ? 'Platform' : user?.collegeName || 'College'
 
@@ -108,7 +109,7 @@ export default function Layout({ area }) {
         </div>
         <nav className="sidebar-nav" aria-label="Main navigation">
           <div className="sidebar-section-label">Menu</div>
-          {config.links.map((link) => (
+          {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
