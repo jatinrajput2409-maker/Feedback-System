@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth'
 import { errorMessage, initials } from '../lib/format'
 import Alert from './Alert'
 import Modal from './Modal'
+import PasswordField from './PasswordField'
 
 const NAV = {
   superadmin: {
@@ -183,44 +184,34 @@ export default function Layout({ area }) {
         >
           <Alert type="error">{passwordError}</Alert>
           <form id="change-password-form" onSubmit={handlePasswordSubmit}>
-            <label className="field">
-              <span className="label-text">Current password</span>
-              <input
-                className="control"
-                type="password"
-                autoComplete="current-password"
-                value={passwordForm.currentPassword}
-                onChange={(event) =>
-                  setPasswordForm((form) => ({ ...form, currentPassword: event.target.value }))
-                }
-                required
-              />
-            </label>
-            <label className="field">
-              <span className="label-text">New password</span>
-              <input
-                className="control"
-                type="password"
-                autoComplete="new-password"
-                value={passwordForm.newPassword}
-                onChange={(event) => setPasswordForm((form) => ({ ...form, newPassword: event.target.value }))}
-                required
-              />
-              <span className="hint">Use at least 8 characters. You will be asked to log in again.</span>
-            </label>
-            <label className="field">
-              <span className="label-text">Confirm new password</span>
-              <input
-                className="control"
-                type="password"
-                autoComplete="new-password"
-                value={passwordForm.confirmPassword}
-                onChange={(event) =>
-                  setPasswordForm((form) => ({ ...form, confirmPassword: event.target.value }))
-                }
-                required
-              />
-            </label>
+            <PasswordField
+              id="current-password"
+              label="Current password"
+              autoComplete="current-password"
+              value={passwordForm.currentPassword}
+              onChange={(event) =>
+                setPasswordForm((form) => ({ ...form, currentPassword: event.target.value }))
+              }
+            />
+            <PasswordField
+              id="new-password"
+              label="New password"
+              autoComplete="new-password"
+              value={passwordForm.newPassword}
+              onChange={(event) =>
+                setPasswordForm((form) => ({ ...form, newPassword: event.target.value }))
+              }
+              hint="Use at least 8 characters. You will be asked to log in again."
+            />
+            <PasswordField
+              id="confirm-password"
+              label="Confirm new password"
+              autoComplete="new-password"
+              value={passwordForm.confirmPassword}
+              onChange={(event) =>
+                setPasswordForm((form) => ({ ...form, confirmPassword: event.target.value }))
+              }
+            />
           </form>
         </Modal>
       )}

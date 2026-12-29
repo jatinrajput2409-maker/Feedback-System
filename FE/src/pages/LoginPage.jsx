@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/Alert'
+import PasswordField from '../components/PasswordField'
 import { homePathForUser, useAuth } from '../auth/useAuth'
 import { errorMessage } from '../lib/format'
 
@@ -68,18 +69,14 @@ export default function LoginPage() {
               required
             />
           </label>
-          <label className="field">
-            <span className="label-text">Password</span>
-            <input
-              className="control"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </label>
+          <PasswordField
+            id="login-password"
+            label="Password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
           <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
