@@ -173,58 +173,57 @@ public class PdfReportUtil {
         }
         document.add(sectionTitle("Individual Feedback Details"));
 
+        PdfPTable table = new PdfPTable(new float[]{0.5f, 1.5f, 1.5f, 1.6f, 2.0f, 0.9f, 3.2f});
+        table.setWidthPercentage(100);
+        table.setHeaderRows(1);
+        table.setSpacingBefore(2);
+        table.setSpacingAfter(10);
+        addTableHeader(table, "#", "Submitted", "Form", "Respondent", "Email", "Rating", "Answers");
+
         int index = 1;
         for (FeedbackResponseDto response : responses) {
-            PdfPTable card = new PdfPTable(1);
-            card.setWidthPercentage(100);
-            card.setSpacingBefore(index == 1 ? 2 : 8);
-            card.setKeepTogether(true);
-
             String dateText = response.submittedAt() != null
                     ? response.submittedAt().format(DATE_TIME_FORMAT)
                     : "N/A";
-            PdfPCell headerCell = new PdfPCell(new Phrase(
-                    "Response #" + index + "   |   " + dateText, font(10, Font.BOLD, WHITE)));
-            headerCell.setBackgroundColor(PRIMARY);
-            headerCell.setBorderColor(PRIMARY);
-            headerCell.setPadding(7);
-            card.addCell(headerCell);
-
             String respondent = response.anonymous()
                     ? "Anonymous"
-                    : safe(response.respondentName()) + (response.respondentEmail() != null ? " (" + response.respondentEmail() + ")" : "");
+                    : (response.respondentName() == null || response.respondentName().isBlank()
+                    ? "-"
+                    : safe(response.respondentName()));
+            String email = response.anonymous() || response.respondentEmail() == null || response.respondentEmail().isBlank()
+                    ? "-"
+                    : safe(response.respondentEmail());
             String ratingText = response.averageRating() != null
                     ? String.format("%.2f / 5", response.averageRating())
                     : "Not rated";
-            PdfPCell metaCell = new PdfPCell(new Phrase(
-                    "Respondent: " + respondent + "   |   Form: " + safe(response.formTitle()) + "   |   Average rating: " + ratingText,
-                    font(9, Font.NORMAL, DARK)));
-            metaCell.setBackgroundColor(LIGHT);
-            metaCell.setBorderColor(BORDER);
-            metaCell.setPadding(7);
-            card.addCell(metaCell);
-            document.add(card);
+            String answersText = formatAnswers(response.answers());
 
-            List<FeedbackAnswerDto> answers = response.answers();
-            if (answers == null || answers.isEmpty()) {
-                Paragraph noAnswers = new Paragraph("No answers stored for this response.", font(9, Font.ITALIC, MUTED));
-                noAnswers.setSpacingBefore(4);
-                noAnswers.setSpacingAfter(8);
-                document.add(noAnswers);
-            } else {
-                PdfPTable answersTable = new PdfPTable(new float[]{2.2f, 3.8f});
-                answersTable.setWidthPercentage(100);
-                answersTable.setSpacingBefore(4);
-                answersTable.setSpacingAfter(10);
-                addTableHeader(answersTable, "Question", "Answer");
-                for (FeedbackAnswerDto answer : answers) {
-                    answersTable.addCell(bodyCell(safe(answer.questionText())));
-                    answersTable.addCell(bodyCell(formatAnswer(answer)));
-                }
-                document.add(answersTable);
-            }
+            table.addCell(bodyCell(String.valueOf(index)));
+            table.addCell(bodyCell(dateText));
+            table.addCell(bodyCell(safe(response.formTitle())));
+            table.addCell(bodyCell(respondent));
+            table.addCell(bodyCell(email));
+            table.addCell(bodyCell(ratingText));
+            table.addCell(bodyCell(answersText));
             index++;
         }
+        document.add(table);
+    }
+
+    private String formatAnswers(List<FeedbackAnswerDto> answers) {
+        if (answers == null || answers.isEmpty()) {
+            return "No answers stored.";
+        }
+        StringBuilder builder = new StringBuilder();
+        int number = 1;
+        for (FeedbackAnswerDto answer : answers) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            String question = safe(answer.questionText());
+            builder.append(number++).append(". ").append(question).append(": ").append(formatAnswer(answer));
+        }
+        return builder.toString();
     }
 
     private String formatAnswer(FeedbackAnswerDto answer) {
