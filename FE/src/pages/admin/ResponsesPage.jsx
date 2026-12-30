@@ -9,6 +9,22 @@ import { errorMessage, formatDateTime, formatRating } from '../../lib/format'
 
 const EMPTY_FILTERS = { search: '', formId: '', from: '', to: '', minRating: '', maxRating: '', page: 0 }
 
+async function fetchFormsWithRetry() {
+  let lastError = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const data = await adminApi.forms({ size: 100, sort: 'createdAt', direction: 'desc' })
+      return data?.content || []
+    } catch (err) {
+      lastError = err
+      if (attempt < 2) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1200 * (attempt + 1)))
+      }
+    }
+  }
+  throw lastError
+}
+
 function Stars({ rating }) {
   const value = Math.round(Number(rating) || 0)
   return (
@@ -21,6 +37,8 @@ function Stars({ rating }) {
 
 export default function ResponsesPage() {
   const [forms, setForms] = useState([])
+  const [formsLoading, setFormsLoading] = useState(true)
+  const [formsError, setFormsError] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [result, setResult] = useState(null)
@@ -32,14 +50,35 @@ export default function ResponsesPage() {
   const [detail, setDetail] = useState(null)
   const [detailError, setDetailError] = useState('')
 
+  async function refreshForms() {
+    setFormsError('')
+    setFormsLoading(true)
+    try {
+      setForms(await fetchFormsWithRetry())
+    } catch (err) {
+      setFormsError(errorMessage(err))
+    } finally {
+      setFormsLoading(false)
+    }
+  }
+
   useEffect(() => {
     let active = true
-    adminApi
-      .forms({ size: 100, sort: 'createdAt', direction: 'desc' })
-      .then((data) => {
-        if (active) setForms(data?.content || [])
-      })
-      .catch(() => {})
+
+    async function load() {
+      setFormsLoading(true)
+      setFormsError('')
+      try {
+        const list = await fetchFormsWithRetry()
+        if (active) setForms(list)
+      } catch (err) {
+        if (active) setFormsError(errorMessage(err))
+      } finally {
+        if (active) setFormsLoading(false)
+      }
+    }
+
+    load()
     return () => {
       active = false
     }
@@ -124,6 +163,15 @@ export default function ResponsesPage() {
 
       <Alert type="error">{error}</Alert>
 
+      {formsError ? (
+        <Alert type="error">
+          Could not load the form list for the Form filter. {formsError}{' '}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={refreshForms}>
+            Retry
+          </button>
+        </Alert>
+      ) : null}
+
       <div className="toolbar">
         <label className="filter-field wide">
           Search respondent
@@ -137,8 +185,13 @@ export default function ResponsesPage() {
         </label>
         <label className="filter-field">
           Form
-          <select className="control" value={filters.formId} onChange={setFilter('formId')}>
-            <option value="">All forms</option>
+          <select
+            className="control"
+            value={filters.formId}
+            onChange={setFilter('formId')}
+            disabled={formsLoading && forms.length === 0}
+          >
+            <option value="">{formsLoading && forms.length === 0 ? 'Loading forms…' : 'All forms'}</option>
             {forms.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.title}
