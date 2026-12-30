@@ -1,7 +1,77 @@
 import { useEffect, useState } from 'react'
 import Alert from '../../components/Alert'
+import Loading from '../../components/Loading'
 import { adminApi } from '../../lib/api'
-import { errorMessage } from '../../lib/format'
+import { errorMessage, formatDateTime, formatRating } from '../../lib/format'
+
+function answerText(answer) {
+  if (answer.answerText !== null && answer.answerText !== undefined && String(answer.answerText).trim() !== '') {
+    return String(answer.answerText)
+  }
+  if (answer.numericValue !== null && answer.numericValue !== undefined) {
+    return String(answer.numericValue)
+  }
+  if (answer.ratingValue !== null && answer.ratingValue !== undefined) {
+    return `${formatRating(answer.ratingValue)} / 5`
+  }
+  return '—'
+}
+
+function ReportPreviewTable({ responses, emptyText }) {
+  if (!responses.length) {
+    return <div className="empty">{emptyText}</div>
+  }
+  return (
+    <div className="table-wrap report-preview">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Submitted</th>
+            <th>Form</th>
+            <th>Respondent</th>
+            <th>Email</th>
+            <th>Rating</th>
+            <th>Answers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {responses.map((response, index) => (
+            <tr key={response.id}>
+              <td>{index + 1}</td>
+              <td className="nowrap small muted">{formatDateTime(response.submittedAt)}</td>
+              <td>{response.formTitle || '—'}</td>
+              <td>
+                {response.anonymous ? (
+                  <span className="tag">Anonymous</span>
+                ) : (
+                  response.respondentName || '—'
+                )}
+              </td>
+              <td>{response.anonymous ? '—' : response.respondentEmail || '—'}</td>
+              <td className="nowrap">
+                {response.averageRating !== null && response.averageRating !== undefined
+                  ? `${formatRating(response.averageRating)} / 5`
+                  : 'Not rated'}
+              </td>
+              <td className="report-answers">
+                {response.answers?.length ? (
+                  response.answers.map((answer, answerIndex) => (
+                    <div key={`${answer.questionId}-${answerIndex}`}>
+                      {answerIndex + 1}. {answer.questionText}: {answerText(answer)}
+                    </div>
+                  ))
+                ) : (
+                  <span className="muted">No answers stored.</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export default function ReportsPage() {
   const [forms, setForms] = useState([])
@@ -12,6 +82,8 @@ export default function ReportsPage() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const dateRangeInvalid = Boolean(from && to && from > to)
 
   useEffect(() => {
     let active = true
@@ -25,6 +97,59 @@ export default function ReportsPage() {
       active = false
     }
   }, [])
+
+  const [formPreview, setFormPreview] = useState({ responses: [], loading: false, error: '' })
+  const [responsesPreview, setResponsesPreview] = useState({ responses: [], loading: false, error: '' })
+
+  useEffect(() => {
+    let active = true
+
+    async function load() {
+      if (!formReportId) {
+        setFormPreview({ responses: [], loading: false, error: '' })
+        return
+      }
+      setFormPreview((current) => ({ ...current, loading: true, error: '' }))
+      try {
+        const data = await adminApi.previewFormReport(formReportId)
+        if (active) setFormPreview({ responses: data || [], loading: false, error: '' })
+      } catch (err) {
+        if (active) setFormPreview({ responses: [], loading: false, error: errorMessage(err) })
+      }
+    }
+
+    load()
+    return () => {
+      active = false
+    }
+  }, [formReportId])
+
+  useEffect(() => {
+    let active = true
+
+    async function load() {
+      if (dateRangeInvalid) {
+        setResponsesPreview({ responses: [], loading: false, error: '' })
+        return
+      }
+      setResponsesPreview((current) => ({ ...current, loading: true, error: '' }))
+      try {
+        const data = await adminApi.previewResponsesReport({
+          formId: responsesFormId || undefined,
+          from: from || undefined,
+          to: to || undefined,
+        })
+        if (active) setResponsesPreview({ responses: data || [], loading: false, error: '' })
+      } catch (err) {
+        if (active) setResponsesPreview({ responses: [], loading: false, error: errorMessage(err) })
+      }
+    }
+
+    load()
+    return () => {
+      active = false
+    }
+  }, [responsesFormId, from, to, dateRangeInvalid])
 
   async function downloadFormReport() {
     setError('')
@@ -47,7 +172,7 @@ export default function ReportsPage() {
   async function downloadResponsesReport() {
     setError('')
     setNotice('')
-    if (from && to && from > to) {
+    if (dateRangeInvalid) {
       setError('"From" date must be before or equal to "To" date.')
       return
     }
@@ -102,6 +227,20 @@ export default function ReportsPage() {
           <button type="button" className="btn btn-primary" onClick={downloadFormReport} disabled={busy !== '' || forms.length === 0}>
             {busy === 'form' ? 'Preparing PDF…' : 'Download form PDF report'}
           </button>
+
+          <div className="preview-head">
+            <h3 className="card-title">Preview (all entries)</h3>
+            <span className="hint">Same rows and columns that go into the PDF.</span>
+          </div>
+          {!formReportId ? (
+            <div className="empty">Select a feedback form to see its report data.</div>
+          ) : formPreview.loading ? (
+            <Loading label="Loading preview…" />
+          ) : formPreview.error ? (
+            <Alert type="error">{formPreview.error}</Alert>
+          ) : (
+            <ReportPreviewTable responses={formPreview.responses} emptyText="No responses have been submitted yet." />
+          )}
         </section>
 
         <section className="card">
@@ -138,6 +277,20 @@ export default function ReportsPage() {
           <button type="button" className="btn btn-primary" onClick={downloadResponsesReport} disabled={busy !== ''}>
             {busy === 'responses' ? 'Preparing PDF…' : 'Download responses PDF report'}
           </button>
+
+          <div className="preview-head">
+            <h3 className="card-title">Preview (all entries)</h3>
+            <span className="hint">Same rows and columns that go into the PDF.</span>
+          </div>
+          {dateRangeInvalid ? (
+            <Alert type="error">"From" date must be before or equal to "To" date.</Alert>
+          ) : responsesPreview.loading ? (
+            <Loading label="Loading preview…" />
+          ) : responsesPreview.error ? (
+            <Alert type="error">{responsesPreview.error}</Alert>
+          ) : (
+            <ReportPreviewTable responses={responsesPreview.responses} emptyText="No feedback responses match these filters." />
+          )}
         </section>
       </div>
 
@@ -147,7 +300,7 @@ export default function ReportsPage() {
           <li>College name and logo (when a logo URL is configured)</li>
           <li>Feedback form title and report generation date</li>
           <li>Total responses, average rating and rating distribution</li>
-          <li>Individual feedback details with question-wise answers</li>
+          <li>One table with all responses: submitted date, form, respondent, email, rating and all answers</li>
           <li>Page numbering and print-ready A4 formatting</li>
         </ul>
       </section>

@@ -102,6 +102,29 @@ public class ReportServiceImpl implements ReportService {
         return new GeneratedReport(fileName, pdf);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<FeedbackResponseDto> previewFormReport(UUID formId) {
+        UUID collegeId = SecurityUtils.getCurrentCollegeId();
+        feedbackFormRepository.findByIdAndCollegeId(formId, collegeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Feedback form not found."));
+        return loadResponses(collegeId, formId, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FeedbackResponseDto> previewResponsesReport(UUID formId, LocalDate from, LocalDate to) {
+        UUID collegeId = SecurityUtils.getCurrentCollegeId();
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BadRequestException("'from' date must be before or equal to 'to' date.");
+        }
+        if (formId != null) {
+            feedbackFormRepository.findByIdAndCollegeId(formId, collegeId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Feedback form not found."));
+        }
+        return loadResponses(collegeId, formId, from, to);
+    }
+
     private List<FeedbackResponseDto> loadResponses(UUID collegeId, UUID formId, LocalDate from, LocalDate to) {
         Pageable allRows = PageRequest.of(0, MAX_REPORT_ROWS, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<FeedbackResponse> page = feedbackResponseRepository.search(

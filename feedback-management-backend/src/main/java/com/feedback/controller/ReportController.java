@@ -1,5 +1,7 @@
 package com.feedback.controller;
 
+import com.feedback.dto.response.ApiResponse;
+import com.feedback.dto.response.FeedbackResponseDto;
 import com.feedback.service.GeneratedReport;
 import com.feedback.service.ReportService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -40,6 +43,21 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return pdfResponse(reportService.generateResponsesReport(formId, from, to));
+    }
+
+    @GetMapping("/feedback/{formId}/preview")
+    @Operation(summary = "Preview the rows of the PDF report for one feedback form")
+    public ApiResponse<List<FeedbackResponseDto>> formPreview(@PathVariable UUID formId) {
+        return ApiResponse.ok("Report preview fetched successfully", reportService.previewFormReport(formId));
+    }
+
+    @GetMapping("/responses/preview")
+    @Operation(summary = "Preview the rows of the responses PDF report, optionally filtered by form and date range")
+    public ApiResponse<List<FeedbackResponseDto>> responsesPreview(
+            @RequestParam(required = false) UUID formId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ApiResponse.ok("Report preview fetched successfully", reportService.previewResponsesReport(formId, from, to));
     }
 
     private ResponseEntity<byte[]> pdfResponse(GeneratedReport report) {

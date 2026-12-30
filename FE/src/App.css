@@ -2372,3 +2372,23 @@ select.control {
 .access-table .switch input:disabled + .switch-track {
   opacity: 0.6;
 }
+
+/* Report preview */
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+
+.preview-head .card-title {
+  margin: 0;
+}
+
+.report-preview .report-answers {
+  font-size: 12px;
+  line-height: 1.5;
+  min-width: 220px;
+}

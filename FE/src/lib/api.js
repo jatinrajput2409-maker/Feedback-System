@@ -244,4 +244,6 @@ export const adminApi = {
     downloadBlob(`/admin/reports/feedback/${formId}/pdf`, undefined, `feedback-report-${formId}.pdf`),
   downloadResponsesReport: (query) =>
     downloadBlob('/admin/reports/responses/pdf', query, 'feedback-responses-report.pdf'),
+  previewFormReport: (formId) => request(`/admin/reports/feedback/${formId}/preview`),
+  previewResponsesReport: (query) => request('/admin/reports/responses/preview', { query }),
 }
