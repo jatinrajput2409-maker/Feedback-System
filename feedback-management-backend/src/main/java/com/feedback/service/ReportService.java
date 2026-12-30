@@ -10,9 +10,11 @@ public interface ReportService {
 
     GeneratedReport generateFormReport(UUID formId);
 
-    GeneratedReport generateResponsesReport(UUID formId, LocalDate from, LocalDate to);
+    GeneratedReport generateResponsesReport(UUID formId, LocalDate from, LocalDate to,
+                                            String search, Double minRating, Double maxRating);
 
     List<FeedbackResponseDto> previewFormReport(UUID formId);
 
-    List<FeedbackResponseDto> previewResponsesReport(UUID formId, LocalDate from, LocalDate to);
+    List<FeedbackResponseDto> previewResponsesReport(UUID formId, LocalDate from, LocalDate to,
+                                                     String search, Double minRating, Double maxRating);
 }

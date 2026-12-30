@@ -16,6 +16,7 @@ import com.feedback.repository.FeedbackResponseRepository;
 import com.feedback.security.SecurityUtils;
 import com.feedback.service.GeneratedReport;
 import com.feedback.service.ReportService;
+import com.feedback.util.PaginationUtils;
 import com.feedback.util.PdfReportUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -55,7 +56,7 @@ public class ReportServiceImpl implements ReportService {
         College college = collegeRepository.findById(collegeId)
                 .orElseThrow(() -> new ResourceNotFoundException("College not found."));
 
-        List<FeedbackResponseDto> responses = loadResponses(collegeId, formId, null, null);
+        List<FeedbackResponseDto> responses = loadResponses(collegeId, formId, null, null, null, null, null);
         PdfReportUtil.ReportModel model = new PdfReportUtil.ReportModel(
                 college.getName(),
                 college.getLogoUrl(),
@@ -72,11 +73,10 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public GeneratedReport generateResponsesReport(UUID formId, LocalDate from, LocalDate to) {
+    public GeneratedReport generateResponsesReport(UUID formId, LocalDate from, LocalDate to,
+                                                   String search, Double minRating, Double maxRating) {
         UUID collegeId = SecurityUtils.getCurrentCollegeId();
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new BadRequestException("'from' date must be before or equal to 'to' date.");
-        }
+        validateResponseFilters(from, to, minRating, maxRating);
 
         String formTitle = "All Feedback Forms";
         if (formId != null) {
@@ -87,7 +87,7 @@ public class ReportServiceImpl implements ReportService {
         College college = collegeRepository.findById(collegeId)
                 .orElseThrow(() -> new ResourceNotFoundException("College not found."));
 
-        List<FeedbackResponseDto> responses = loadResponses(collegeId, formId, from, to);
+        List<FeedbackResponseDto> responses = loadResponses(collegeId, formId, from, to, search, minRating, maxRating);
         PdfReportUtil.ReportModel model = new PdfReportUtil.ReportModel(
                 college.getName(),
                 college.getLogoUrl(),
@@ -108,33 +108,48 @@ public class ReportServiceImpl implements ReportService {
         UUID collegeId = SecurityUtils.getCurrentCollegeId();
         feedbackFormRepository.findByIdAndCollegeId(formId, collegeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Feedback form not found."));
-        return loadResponses(collegeId, formId, null, null);
+        return loadResponses(collegeId, formId, null, null, null, null, null);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<FeedbackResponseDto> previewResponsesReport(UUID formId, LocalDate from, LocalDate to) {
+    public List<FeedbackResponseDto> previewResponsesReport(UUID formId, LocalDate from, LocalDate to,
+                                                            String search, Double minRating, Double maxRating) {
         UUID collegeId = SecurityUtils.getCurrentCollegeId();
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new BadRequestException("'from' date must be before or equal to 'to' date.");
-        }
+        validateResponseFilters(from, to, minRating, maxRating);
         if (formId != null) {
             feedbackFormRepository.findByIdAndCollegeId(formId, collegeId)
                     .orElseThrow(() -> new ResourceNotFoundException("Feedback form not found."));
         }
-        return loadResponses(collegeId, formId, from, to);
+        return loadResponses(collegeId, formId, from, to, search, minRating, maxRating);
     }
 
-    private List<FeedbackResponseDto> loadResponses(UUID collegeId, UUID formId, LocalDate from, LocalDate to) {
+    private void validateResponseFilters(LocalDate from, LocalDate to, Double minRating, Double maxRating) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BadRequestException("'from' date must be before or equal to 'to' date.");
+        }
+        if (minRating != null && (minRating < 1 || minRating > 5)) {
+            throw new BadRequestException("minRating must be between 1 and 5.");
+        }
+        if (maxRating != null && (maxRating < 1 || maxRating > 5)) {
+            throw new BadRequestException("maxRating must be between 1 and 5.");
+        }
+        if (minRating != null && maxRating != null && minRating > maxRating) {
+            throw new BadRequestException("minRating cannot be greater than maxRating.");
+        }
+    }
+
+    private List<FeedbackResponseDto> loadResponses(UUID collegeId, UUID formId, LocalDate from, LocalDate to,
+                                                    String search, Double minRating, Double maxRating) {
         Pageable allRows = PageRequest.of(0, MAX_REPORT_ROWS, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<FeedbackResponse> page = feedbackResponseRepository.search(
                 collegeId,
                 formId,
                 from != null ? from.atStartOfDay() : null,
                 to != null ? to.plusDays(1).atStartOfDay() : null,
-                null,
-                null,
-                null,
+                minRating,
+                maxRating,
+                PaginationUtils.likePattern(search),
                 allRows
         );
         return page.getContent().stream()

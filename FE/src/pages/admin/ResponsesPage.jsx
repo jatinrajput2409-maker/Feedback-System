@@ -44,6 +44,9 @@ export default function ResponsesPage() {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [exportNotice, setExportNotice] = useState('')
+  const [exportError, setExportError] = useState('')
 
   const [detailOpen, setDetailOpen] = useState(false)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -137,6 +140,31 @@ export default function ResponsesPage() {
     setFilters(EMPTY_FILTERS)
   }
 
+  async function exportPdf() {
+    setExportNotice('')
+    setExportError('')
+    if (filters.from && filters.to && filters.from > filters.to) {
+      setExportError('"From" date must be before or equal to "To" date.')
+      return
+    }
+    setExporting(true)
+    try {
+      const fileName = await adminApi.downloadResponsesReport({
+        formId: filters.formId || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        search: filters.search || undefined,
+        minRating: filters.minRating || undefined,
+        maxRating: filters.maxRating || undefined,
+      })
+      setExportNotice(`PDF downloaded: ${fileName}`)
+    } catch (err) {
+      setExportError(errorMessage(err))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function openDetail(responseId) {
     setDetailOpen(true)
     setDetailLoading(true)
@@ -159,8 +187,13 @@ export default function ResponsesPage() {
           <h1>Feedback responses</h1>
           <p className="page-sub">Search, filter and read every response submitted for your college's forms.</p>
         </div>
+        <button type="button" className="btn btn-primary" onClick={exportPdf} disabled={exporting || loading}>
+          {exporting ? 'Preparing PDF…' : 'Export PDF'}
+        </button>
       </div>
 
+      <Alert type="success">{exportNotice}</Alert>
+      <Alert type="error">{exportError}</Alert>
       <Alert type="error">{error}</Alert>
 
       {formsError ? (

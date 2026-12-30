@@ -37,12 +37,15 @@ public class ReportController {
     }
 
     @GetMapping("/responses/pdf")
-    @Operation(summary = "Download a PDF report of feedback responses, optionally filtered by form and date range")
+    @Operation(summary = "Download a PDF report of feedback responses, optionally filtered by form, date range, text and rating")
     public ResponseEntity<byte[]> responsesReport(
             @RequestParam(required = false) UUID formId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return pdfResponse(reportService.generateResponsesReport(formId, from, to));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Double minRating,
+            @RequestParam(required = false) Double maxRating) {
+        return pdfResponse(reportService.generateResponsesReport(formId, from, to, search, minRating, maxRating));
     }
 
     @GetMapping("/feedback/{formId}/preview")
@@ -52,12 +55,16 @@ public class ReportController {
     }
 
     @GetMapping("/responses/preview")
-    @Operation(summary = "Preview the rows of the responses PDF report, optionally filtered by form and date range")
+    @Operation(summary = "Preview the rows of the responses PDF report, optionally filtered by form, date range, text and rating")
     public ApiResponse<List<FeedbackResponseDto>> responsesPreview(
             @RequestParam(required = false) UUID formId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ApiResponse.ok("Report preview fetched successfully", reportService.previewResponsesReport(formId, from, to));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Double minRating,
+            @RequestParam(required = false) Double maxRating) {
+        return ApiResponse.ok("Report preview fetched successfully",
+                reportService.previewResponsesReport(formId, from, to, search, minRating, maxRating));
     }
 
     private ResponseEntity<byte[]> pdfResponse(GeneratedReport report) {
